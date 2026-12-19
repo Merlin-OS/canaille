@@ -49,7 +49,7 @@ main() {
   rm -rf "$app"
   mv "$TMP/app/Canaille.app" "$app"
   open "$app"
-  echo "Installé dans $app. Pour le calmer : icône 🦝 dans la barre des menus."
+  echo "Installé. Le raton est lâché 🦝  —  ⌃⌥⌘G ouvre le panneau, ⌃⌥⌘H l'endort."
 }
 
 main "$@"
