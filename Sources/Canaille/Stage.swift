@@ -13,6 +13,10 @@ final class Stage {
     private var prints: [Footprint] = []
     let simulated: Bool
     var isMuted = false
+    /// `nil` : le raton n'a pas le droit de toucher au bureau.
+    var heist: DesktopHeist?
+    var iconPositions: () -> [String: [Int]] = { [:] }
+    private var props: [String: CALayer] = [:]
 
     struct Cub { let raccoon: Raccoon; var life: Double }
     struct TrashBin { let layer: CALayer; let position: CGPoint; var age = 0.0 }
@@ -43,6 +47,11 @@ final class Stage {
         if !simulated { window.orderFrontRegardless() }
     }
 
+    func setHidden(_ hidden: Bool) {
+        guard !simulated else { return }
+        if hidden { window.orderOut(nil) } else { window.orderFrontRegardless() }
+    }
+
     func screenChanged() {
         size = Self.screenSize
         window.setFrame(CGRect(origin: .zero, size: size), display: true)
@@ -68,10 +77,38 @@ final class Stage {
 
     // MARK: Effets
 
-    func chatter() {
+    func chatter(_ cry: Chatter.Cry? = nil) {
         raccoon.chatter()
-        if !simulated && !isMuted { Chatter.play() }
+        if !simulated && !isMuted { Chatter.play(cry) }
     }
+
+    // MARK: Accessoires
+
+    func show(_ id: String, text: String? = nil, image: NSImage? = nil, size: CGFloat, at p: CGPoint, angle: CGFloat = 0) {
+        let layer: CALayer
+        if let existing = props[id] { layer = existing } else {
+            if let text {
+                let t = CATextLayer()
+                t.string = text
+                t.fontSize = size * 0.8
+                t.alignmentMode = .center
+                layer = t
+            } else {
+                layer = CALayer()
+                layer.contents = image
+            }
+            layer.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            layer.contentsScale = 2
+            root.addSublayer(layer)
+            props[id] = layer
+        }
+        layer.position = p
+        layer.transform = CATransform3DMakeRotation(angle, 0, 0, 1)
+    }
+
+    func move(_ id: String, to p: CGPoint) { props[id]?.position = p }
+
+    func hide(_ id: String) { props.removeValue(forKey: id)?.removeFromSuperlayer() }
 
     func addFootprint(at p: CGPoint) {
         let l = CAShapeLayer()

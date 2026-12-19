@@ -79,8 +79,7 @@ enum Parcels {
     ]
 
     static var notesFolder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Canaille/Mots", isDirectory: true)
+        Workspace.support.appendingPathComponent("Mots", isDirectory: true)
     }
 
     private static func randomNote() -> String {

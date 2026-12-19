@@ -2,6 +2,17 @@
 # Installe (ou met à jour) Canaille. Avec --uninstall : la supprime.
 set -euo pipefail
 
+# Arrêt propre : l'app rend d'abord le bureau, ce qui peut prendre quelques secondes.
+stop() {
+  pkill -x Canaille || return 0
+  for _ in $(seq 60); do
+    pgrep -x Canaille >/dev/null || return 0
+    sleep 0.5
+  done
+  echo "Canaille ne s'arrête pas. Quitte-la depuis l'icône 🦝, puis recommence." >&2
+  exit 1
+}
+
 main() {
   local base="https://github.com/Merlin-OS/canaille/releases/latest/download"
   local dir="$HOME/Applications"
@@ -9,9 +20,16 @@ main() {
 
   [ "$(uname)" = Darwin ] || { echo "Canaille ne marche que sur Mac." >&2; exit 1; }
 
+  local data="$HOME/Library/Application Support/Canaille"
+
   if [ "${1:-}" = --uninstall ]; then
-    pkill -x Canaille || true
-    rm -rf "$app" "$HOME/Library/Application Support/Canaille"
+    stop
+    # Un bureau encore embarqué ? On le rend avant de supprimer quoi que ce soit.
+    if [ -e "$data/bureau.json" ]; then
+      "$app/Contents/MacOS/Canaille" --restore || true
+      [ ! -e "$data/bureau.json" ] || { echo "Le bureau n'a pas pu être rendu : rien n'a été supprimé. Ouvre Canaille, puis « Rendre le bureau »." >&2; exit 1; }
+    fi
+    rm -rf "$app" "$data"
     defaults delete io.github.merlin-os.canaille >/dev/null 2>&1 || true
     echo "Le raton est parti, sans rien voler."
     return
@@ -26,7 +44,7 @@ main() {
   ditto -x -k "$TMP/Canaille.zip" "$TMP/app"
   codesign --verify --strict "$TMP/app/Canaille.app"
 
-  pkill -x Canaille && sleep 1 || true
+  stop
   mkdir -p "$dir"
   rm -rf "$app"
   mv "$TMP/app/Canaille.app" "$app"

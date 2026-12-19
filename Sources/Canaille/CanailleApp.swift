@@ -16,6 +16,16 @@ enum CanailleApp {
             exit(Tools.render(to: arguments[i + 1]))
         }
 
+        guard Workspace.claim() else {
+            print("Canaille tourne déjà. Quitte-la d'abord.")
+            exit(1)
+        }
+        if arguments.contains("--restore") {
+            let report = Workspace.giveBack()
+            report.problems.forEach { print($0) }
+            exit(report.problems.isEmpty ? 0 : 1)
+        }
+
         app.delegate = delegate
         app.run()
     }

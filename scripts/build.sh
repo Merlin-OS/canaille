@@ -41,6 +41,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>$VERSION</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
+<key>NSDesktopFolderUsageDescription</key><string>Pour que le raton range ton bureau, puis te le rende.</string>
+<key>NSAppleEventsUsageDescription</key><string>Pour remettre les icônes du bureau exactement à leur place.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

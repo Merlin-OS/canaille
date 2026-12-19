@@ -20,6 +20,8 @@ final class Raccoon {
     private var stride: CGFloat = 0
     private var moved = false
     private var mouthOpenFor = 0.0
+    private var hop: CGFloat = 0
+    private var hopSpeed: CGFloat = 0
 
     /// Décalage de la main tendue par rapport aux pattes.
     static let reach = CGPoint(x: 31, y: 36)
@@ -139,6 +141,8 @@ final class Raccoon {
         _ = shape(oval(33, 58, 8, 7), ink, into: upper)
     }
 
+    func jump() { if hop == 0 { hopSpeed = 330 } }
+
     func chatter() { mouthOpenFor = 0.4 }
 
     /// Avance vers `target`. Renvoie `true` une fois arrivé.
@@ -158,6 +162,8 @@ final class Raccoon {
 
     func animate(dt: Double) {
         mouthOpenFor = max(0, mouthOpenFor - dt)
+        hop = max(0, hop + hopSpeed * CGFloat(dt))
+        hopSpeed = hop > 0 ? hopSpeed - 1300 * CGFloat(dt) : 0
         render()
         moved = false
     }
@@ -168,9 +174,9 @@ final class Raccoon {
         for (i, leg) in legs.enumerated() {
             let phase = stride + (i == 0 ? 0 : .pi)
             leg.position = CGPoint(x: (i == 0 ? -9 : 3) + (moved ? cos(phase) * 8 : 0),
-                                   y: moved ? max(0, sin(phase)) * 7 : 0)
+                                   y: hop + (moved ? max(0, sin(phase)) * 7 : 0))
         }
-        upper.position = CGPoint(x: 0, y: moved ? abs(sin(stride)) * 3 : 0)
+        upper.position = CGPoint(x: 0, y: hop + (moved ? abs(sin(stride)) * 3 : 0))
         upper.transform = CATransform3DMakeRotation(moved ? sin(stride) * 0.05 : 0, 0, 0, 1)
         let open = mouthOpenFor > 0 && Int(mouthOpenFor * 20) % 2 == 0
         jaw.transform = CATransform3DMakeTranslation(0, open ? -3 : 3, 0)
