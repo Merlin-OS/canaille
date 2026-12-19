@@ -1,0 +1,165 @@
+import AppKit
+
+/// La scène : une fenêtre transparente qui laisse passer les clics, et tout ce qui vit dessus.
+@MainActor
+final class Stage {
+    let window: NSPanel
+    private let root = CALayer()
+    private let ground = CALayer()
+    private(set) var size: CGSize
+    let raccoon: Raccoon
+    private(set) var cubs: [Cub] = []
+    private(set) var bins: [TrashBin] = []
+    private var prints: [Footprint] = []
+    let simulated: Bool
+    var isMuted = false
+
+    struct Cub { let raccoon: Raccoon; var life: Double }
+    struct TrashBin { let layer: CALayer; let position: CGPoint; var age = 0.0 }
+    private struct Footprint { let layer: CALayer; var age = 0.0 }
+
+    private static var screenSize: CGSize { NSScreen.screens.first?.frame.size ?? CGSize(width: 1280, height: 800) }
+
+    /// `simulated` : aucun son, aucune fenêtre visible, la vraie souris n'est jamais touchée.
+    init(simulated: Bool = false) {
+        self.simulated = simulated
+        size = Self.screenSize
+        window = NSPanel(contentRect: CGRect(origin: .zero, size: size),
+                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.level = .statusBar
+        window.hidesOnDeactivate = false
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        let view = NSView(frame: CGRect(origin: .zero, size: size))
+        view.layer = root
+        view.wantsLayer = true
+        window.contentView = view
+        raccoon = Raccoon(position: CGPoint(x: -80, y: size.height * 0.3))
+        root.addSublayer(ground)
+        root.addSublayer(raccoon.layer)
+        if !simulated { window.orderFrontRegardless() }
+    }
+
+    func screenChanged() {
+        size = Self.screenSize
+        window.setFrame(CGRect(origin: .zero, size: size), display: true)
+    }
+
+    func randomPoint() -> CGPoint {
+        CGPoint(x: .random(in: 80...max(81, size.width - 80)),
+                y: .random(in: 60...max(61, size.height - 160)))
+    }
+
+    // MARK: Souris
+
+    var mouse: CGPoint { simulated ? CGPoint(x: size.width / 2, y: size.height / 2) : NSEvent.mouseLocation }
+    var mousePressed: Bool { !simulated && NSEvent.pressedMouseButtons != 0 }
+
+    func moveMouse(to p: CGPoint) {
+        guard !simulated else { return }
+        let x = min(max(p.x, 1), size.width - 1), y = min(max(p.y, 1), size.height - 1)
+        // CoreGraphics compte depuis le haut de l'écran principal.
+        CGWarpMouseCursorPosition(CGPoint(x: x, y: size.height - y))
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
+    // MARK: Effets
+
+    func chatter() {
+        raccoon.chatter()
+        if !simulated && !isMuted { Chatter.play() }
+    }
+
+    func addFootprint(at p: CGPoint) {
+        let l = CAShapeLayer()
+        let path = CGMutablePath()
+        // Empreinte de patte : un coussinet et quatre doigts.
+        path.addEllipse(in: CGRect(x: -5, y: -4, width: 9, height: 9))
+        for angle in [-0.9, -0.3, 0.3, 0.9] as [CGFloat] {
+            path.addEllipse(in: CGRect(x: cos(angle) * 10 * raccoon.facing - 2, y: sin(angle) * 10 - 2, width: 4.5, height: 4.5))
+        }
+        l.path = path
+        l.fillColor = NSColor(srgbRed: 0.38, green: 0.24, blue: 0.12, alpha: 0.85).cgColor
+        l.position = p
+        ground.addSublayer(l)
+        prints.append(Footprint(layer: l))
+    }
+
+    func dropBin() {
+        let bin = CALayer()
+        func part(_ path: CGPath, _ white: CGFloat) {
+            let l = CAShapeLayer()
+            l.path = path
+            l.fillColor = NSColor(white: white, alpha: 1).cgColor
+            bin.addSublayer(l)
+        }
+        part(CGPath(roundedRect: CGRect(x: -17, y: 0, width: 34, height: 42), cornerWidth: 4, cornerHeight: 4, transform: nil), 0.45)
+        for x in [-10, -1.5, 7] as [CGFloat] { part(CGPath(rect: CGRect(x: x, y: 5, width: 3, height: 30), transform: nil), 0.35) }
+        part(CGPath(roundedRect: CGRect(x: -21, y: 41, width: 42, height: 6), cornerWidth: 3, cornerHeight: 3, transform: nil), 0.3)
+        part(CGPath(ellipseIn: CGRect(x: -5, y: 45, width: 10, height: 6), transform: nil), 0.3)
+        bin.position = CGPoint(x: raccoon.position.x + 50 * raccoon.facing, y: raccoon.position.y)
+        ground.addSublayer(bin)
+        bins.append(TrashBin(layer: bin, position: bin.position))
+    }
+
+    func clean() {
+        prints.forEach { $0.layer.removeFromSuperlayer() }
+        bins.forEach { $0.layer.removeFromSuperlayer() }
+        cubs.forEach { $0.raccoon.layer.removeFromSuperlayer() }
+        prints = []; bins = []; cubs = []
+    }
+
+    func update(dt: Double) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        for i in prints.indices {
+            prints[i].age += dt
+            if prints[i].age > 12 { prints[i].layer.opacity = Float(max(0, 1 - (prints[i].age - 12) / 3)) }
+        }
+        prints.removeAll { p in
+            if p.age >= 15 { p.layer.removeFromSuperlayer() }
+            return p.age >= 15
+        }
+
+        for i in bins.indices {
+            bins[i].age += dt
+            // Elle tremble, puis se renverse.
+            let age = bins[i].age
+            let wobble = age < 2.5 ? sin(age * 30) * 0.08 : min(1, (age - 2.5) / 0.3) * -.pi / 2
+            bins[i].layer.transform = CATransform3DMakeRotation(wobble, 0, 0, 1)
+        }
+        for egg in bins where egg.age >= 5 {
+            egg.layer.removeFromSuperlayer()
+            let baby = Raccoon(position: egg.position, scale: 0.42, baby: true)
+            root.insertSublayer(baby.layer, below: raccoon.layer)
+            cubs.append(Cub(raccoon: baby, life: 75))
+        }
+        bins.removeAll { $0.age >= 5 }
+
+        // Les bébés suivent en file indienne, puis s'en vont par le bord.
+        var leader = raccoon
+        for i in cubs.indices {
+            cubs[i].life -= dt
+            let baby = cubs[i].raccoon
+            if cubs[i].life > 0 {
+                let gap = hypot(leader.position.x - baby.position.x, leader.position.y - baby.position.y)
+                if gap > 52 { baby.walk(to: leader.position, speed: min(360, 60 + gap), dt: dt) }
+                leader = baby
+            } else {
+                baby.walk(to: CGPoint(x: -60, y: baby.position.y), speed: 160, dt: dt)
+            }
+            baby.animate(dt: dt)
+        }
+        cubs.removeAll { d in
+            let gone = d.life <= 0 && d.raccoon.position.x <= -50
+            if gone { d.raccoon.layer.removeFromSuperlayer() }
+            return gone
+        }
+        raccoon.animate(dt: dt)
+    }
+}
