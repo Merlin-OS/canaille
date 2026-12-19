@@ -33,6 +33,12 @@ enum Tools {
         check(Hotkeys.describe(Hotkeys.Action.toggle.defaultCombo) == "⌃⌥⌘H", "raccourci défaut : endormir")
         check(Hotkeys.describe(Hotkeys.Action.panel.defaultCombo) == "⌃⌥⌘G", "raccourci défaut : panneau")
         check(Hotkeys.Action.toggle.defaultCombo != Hotkeys.Action.panel.defaultCombo, "raccourcis distincts")
+        let entranceStage = Stage(simulated: true)
+        check(play(EntranceTroll(), on: entranceStage), "entrée : il sort de la déchirure")
+        check(play(MateTroll(), on: entranceStage), "compagne : le troll se termine")
+        check(entranceStage.companions.isEmpty, "compagne : elle repart")
+        check(play(PaintTroll(), on: entranceStage), "peinture : le troll se termine")
+        check(entranceStage.trailColor == nil, "peinture : la couleur se réinitialise")
         check(!Hotkeys.Combo(keyCode: 4, modifiers: 0).isValid, "raccourci sans modificateur refusé")
         check(Hotkeys.carbonModifiers([.command, .option]) == Hotkeys.Combo.ctrlOptCmd & ~UInt32(4096), "modificateurs convertis")
         do { try testHeist(check, play: play) } catch { check(false, "chantier : \(error)") }

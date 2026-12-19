@@ -17,6 +17,13 @@ final class Stage {
     var heist: DesktopHeist?
     var iconPositions: () -> [String: [Int]] = { [:] }
     private var props: [String: CALayer] = [:]
+    private(set) var companions: [Raccoon] = []
+    /// Couleur des traces de pas ; `nil` = boue. Le peintre la fait varier.
+    var trailColor: NSColor?
+    private var tracks: [ObjectIdentifier: Track] = [:]
+    private var tearLayer: CAShapeLayer?
+
+    private struct Track { var last: CGPoint; var dist: CGFloat = 0; var left = false }
 
     struct Cub { let raccoon: Raccoon; var life: Double }
     struct TrashBin { let layer: CALayer; let position: CGPoint; var age = 0.0 }
@@ -110,19 +117,95 @@ final class Stage {
 
     func hide(_ id: String) { props.removeValue(forKey: id)?.removeFromSuperlayer() }
 
-    func addFootprint(at p: CGPoint) {
+    func addFootprint(at p: CGPoint, facing: CGFloat = 1, color: NSColor? = nil) {
         let l = CAShapeLayer()
         let path = CGMutablePath()
         // Empreinte de patte : un coussinet et quatre doigts.
         path.addEllipse(in: CGRect(x: -5, y: -4, width: 9, height: 9))
         for angle in [-0.9, -0.3, 0.3, 0.9] as [CGFloat] {
-            path.addEllipse(in: CGRect(x: cos(angle) * 10 * raccoon.facing - 2, y: sin(angle) * 10 - 2, width: 4.5, height: 4.5))
+            path.addEllipse(in: CGRect(x: cos(angle) * 10 * facing - 2, y: sin(angle) * 10 - 2, width: 4.5, height: 4.5))
         }
         l.path = path
-        l.fillColor = NSColor(srgbRed: 0.38, green: 0.24, blue: 0.12, alpha: 0.85).cgColor
+        l.fillColor = (color ?? NSColor(srgbRed: 0.38, green: 0.24, blue: 0.12, alpha: 0.85)).cgColor
         l.position = p
         ground.addSublayer(l)
         prints.append(Footprint(layer: l))
+    }
+
+    /// Laisse des traces quand un raton court (pas quand il marche).
+    private func trail(_ r: Raccoon, dt: Double) {
+        let id = ObjectIdentifier(r)
+        guard var t = tracks[id] else { tracks[id] = Track(last: r.position); return }
+        let step = hypot(r.position.x - t.last.x, r.position.y - t.last.y)
+        t.last = r.position
+        if step / max(dt, 1e-4) > 165 {
+            t.dist += step
+            if t.dist >= 26 {
+                t.dist = 0
+                t.left.toggle()
+                addFootprint(at: CGPoint(x: r.position.x, y: r.position.y + (t.left ? 5 : -5)), facing: r.facing, color: trailColor)
+            }
+        } else { t.dist = 0 }
+        tracks[id] = t
+    }
+
+    // MARK: Compagne et bébés
+
+    @discardableResult
+    func spawnCompanion(from side: CGFloat) -> Raccoon {
+        let r = Raccoon(position: CGPoint(x: side < 0 ? -90 : size.width + 90, y: raccoon.position.y))
+        root.insertSublayer(r.layer, below: raccoon.layer)
+        companions.append(r)
+        return r
+    }
+
+    func dismissCompanion(_ r: Raccoon) {
+        r.layer.removeFromSuperlayer()
+        companions.removeAll { $0 === r }
+        tracks[ObjectIdentifier(r)] = nil
+    }
+
+    func spawnCub(at p: CGPoint) {
+        let baby = Raccoon(position: p, scale: 0.42, baby: true)
+        root.insertSublayer(baby.layer, below: raccoon.layer)
+        cubs.append(Cub(raccoon: baby, life: 75))
+    }
+
+    // MARK: Déchirure de l'écran (entrée au réveil)
+
+    func tear(open: CGFloat, at p: CGPoint) {
+        let width: CGFloat = 170, height = 150 * max(0, min(1, open))
+        let layer: CAShapeLayer
+        if let tearLayer { layer = tearLayer } else {
+            let l = CAShapeLayer()
+            l.contentsScale = 2
+            root.insertSublayer(l, above: raccoon.layer) // au-dessus : le raton surgit du trou
+            tearLayer = l
+            layer = l
+        }
+        let n = 7
+        var points: [CGPoint] = []
+        for i in 0...n { // bord droit, de haut en bas
+            let t = CGFloat(i) / CGFloat(n)
+            points.append(CGPoint(x: sin(t * .pi) * (width / 2) + (i % 2 == 0 ? 7 : -7), y: height / 2 - t * height))
+        }
+        for i in 0...n { // bord gauche, de bas en haut
+            let t = CGFloat(i) / CGFloat(n)
+            points.append(CGPoint(x: -sin((1 - t) * .pi) * (width / 2) + (i % 2 == 0 ? -7 : 7), y: -height / 2 + t * height))
+        }
+        let path = CGMutablePath()
+        path.addLines(between: points)
+        path.closeSubpath()
+        layer.path = path
+        layer.fillColor = NSColor.black.cgColor
+        layer.strokeColor = NSColor.white.cgColor
+        layer.lineWidth = 3
+        layer.position = p
+    }
+
+    func closeTear() {
+        tearLayer?.removeFromSuperlayer()
+        tearLayer = nil
     }
 
     func dropBin() {
@@ -146,7 +229,9 @@ final class Stage {
         prints.forEach { $0.layer.removeFromSuperlayer() }
         bins.forEach { $0.layer.removeFromSuperlayer() }
         cubs.forEach { $0.raccoon.layer.removeFromSuperlayer() }
-        prints = []; bins = []; cubs = []
+        companions.forEach { $0.layer.removeFromSuperlayer() }
+        prints = []; bins = []; cubs = []; companions = []; tracks = [:]
+        closeTear()
     }
 
     func update(dt: Double) {
@@ -197,6 +282,8 @@ final class Stage {
             if gone { d.raccoon.layer.removeFromSuperlayer() }
             return gone
         }
+        trail(raccoon, dt: dt)
+        for companion in companions { trail(companion, dt: dt); companion.animate(dt: dt) }
         raccoon.animate(dt: dt)
     }
 }

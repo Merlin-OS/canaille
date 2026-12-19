@@ -10,7 +10,7 @@ final class Hotkeys {
 
         var title: String {
             switch self {
-            case .toggle: return "Réveiller / endormir le raton"
+            case .toggle: return "Endormir le raton (ferme et range tout)"
             case .panel: return "Ouvrir le panneau Canaille"
             }
         }

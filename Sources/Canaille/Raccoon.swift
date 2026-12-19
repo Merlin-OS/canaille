@@ -16,6 +16,7 @@ final class Raccoon {
     private let upper = CALayer()
     private let wing = CAShapeLayer()
     private let jaw = CAShapeLayer()
+    private let arm = CAShapeLayer()
     private let legs = [CAShapeLayer(), CAShapeLayer()]
     private var stride: CGFloat = 0
     private var moved = false
@@ -114,9 +115,23 @@ final class Raccoon {
             line([CGPoint(x: -8, y: 42), CGPoint(x: -15, y: 55)], shade, width: 8, into: upper)
             _ = shape(oval(-20, 52, 10, 10), ink, into: upper)
         }
-        // Le bras tendu, prêt à chiper
-        line([CGPoint(x: 8, y: 40), CGPoint(x: 27, y: 36)], shade, width: 8, into: upper)
-        _ = shape(oval(25, 31, 11, 10), ink, into: upper)
+        // Le bras tendu, prêt à chiper : calque séparé, pivot à l'épaule, pour qu'il se balance à la course.
+        let armPath = CGMutablePath()
+        armPath.move(to: .zero)
+        armPath.addLine(to: CGPoint(x: 19, y: -4))
+        arm.path = armPath
+        arm.strokeColor = shade.cgColor
+        arm.fillColor = nil
+        arm.lineWidth = 8
+        arm.lineCap = .round
+        arm.contentsScale = 2
+        arm.position = CGPoint(x: 8, y: 40)
+        let hand = CAShapeLayer()
+        hand.path = CGPath(ellipseIn: CGRect(x: 15, y: -9, width: 11, height: 10), transform: nil)
+        hand.fillColor = ink.cgColor
+        hand.contentsScale = 2
+        arm.addSublayer(hand)
+        upper.addSublayer(arm)
 
         // Oreilles, tête, museau
         _ = shape(oval(-12, 79, 16, 18), shade, into: upper)
@@ -178,6 +193,8 @@ final class Raccoon {
         }
         upper.position = CGPoint(x: 0, y: hop + (moved ? abs(sin(stride)) * 3 : 0))
         upper.transform = CATransform3DMakeRotation(moved ? sin(stride) * 0.05 : 0, 0, 0, 1)
+        // Le bras se balance en opposition aux pattes quand il bouge.
+        arm.transform = CATransform3DMakeRotation(moved ? sin(stride + .pi / 2) * 0.6 - 0.1 : -0.1, 0, 0, 1)
         let open = mouthOpenFor > 0 && Int(mouthOpenFor * 20) % 2 == 0
         jaw.transform = CATransform3DMakeTranslation(0, open ? -3 : 3, 0)
     }

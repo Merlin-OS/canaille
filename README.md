@@ -14,15 +14,22 @@ La même commande met à jour vers la dernière version. macOS 13 ou plus récen
 
 ## Ce qu'il fait
 
-- met de la boue partout sur l'écran
+- met des traces de pattes boueuses partout sur l'écran
+- laisse des traces de pattes dès qu'il court
+- va chercher sa compagne : ils reviennent à deux et font parfois des petits
+- fait la sieste, et râle si tu approches la souris
+- peint le bureau en traces arc-en-ciel
+- vole une (fausse) fenêtre et file la cacher
+- tape de courtes bêtises au clavier (désactivé par défaut)
 - t'apporte des petits mots
 - lance une « mise à jour du raton » qui ne finit jamais
 - renverse des poubelles, d'où sortent des bébés ratons
 - vole ta souris pendant 3 secondes (un clic la libère)
 - ouvre un chantier, construit un dossier et y enferme tout ton bureau, jusqu'à ce que tu quittes l'app
 - crie quand tu tapes sur ton Mac (portables Apple Silicon dotés de l'accéléromètre), avec des cris différents à chaque fois
+- à chaque lancement, il **déchire l'écran** et surgit du trou
 
-Le vol de souris et le chantier n'arrivent jamais au hasard, sauf si tu les autorises dans le menu.
+Le vol de souris, le chantier et le copieur de clavier n'arrivent jamais au hasard, sauf si tu les autorises dans le panneau.
 
 ## Mode discret
 
@@ -30,7 +37,7 @@ L'app ne se voit nulle part : ni dans le Dock, ni dans la barre des menus. Tout 
 
 | Raccourci | Effet |
 |-----------|-------|
-| **⌃⌥⌘H** | endort ou réveille le raton |
+| **⌃⌥⌘H** | endort le raton : **ferme l'app et remet le bureau en place** |
 | **⌃⌥⌘G** | ouvre le panneau : toutes les options et toutes les actions |
 
 Depuis le panneau tu peux déclencher chaque bêtise, régler le son et les tapes, autoriser le vol de souris et le chantier au hasard, changer les deux raccourcis, afficher une icône 🦝 dans la barre des menus si tu préfères, et quitter.

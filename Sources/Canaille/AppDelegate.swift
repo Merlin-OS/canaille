@@ -5,7 +5,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var stage: Stage!
     private var current: Troll = Wander(duration: 10)
     private var isWandering = true
-    private var isPaused = false
     private var item: NSStatusItem?
     private var timer: Timer?
     private var last = ProcessInfo.processInfo.systemUptime
@@ -42,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = arguments.firstIndex(of: "--demo"), i + 1 < arguments.count,
            let entry = TrollCatalog.all.first(where: { $0.id == arguments[i + 1] }) {
             start(entry.make(), wandering: false)
+        } else {
+            start(EntranceTroll(), wandering: false) // au lancement, il déchire l'écran et surgit
         }
 
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
@@ -63,7 +64,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         let dt = min(now - last, 0.05)
         last = now
-        guard !isPaused else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -83,16 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func hotkey(_ action: Hotkeys.Action) {
         switch action {
-        case .toggle: setPaused(!isPaused)
+        case .toggle: quit() // endort le raton : ferme l'app et remet le bureau en place
         case .panel: panel.show()
         }
-    }
-
-    private func setPaused(_ paused: Bool) {
-        isPaused = paused
-        stage.setHidden(paused)
-        if paused { stage.chatter(.grumble) } else { last = ProcessInfo.processInfo.systemUptime; stage.chatter(.trill) }
-        panel.refresh()
     }
 
     // MARK: Icône de la barre des menus (cachée par défaut)
@@ -161,6 +154,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
+    private func confirmTyping() -> Bool {
+        if defaults.bool(forKey: "clavierExplique") { return true }
+        let alert = NSAlert()
+        alert.messageText = "Laisser le raton taper au clavier ?"
+        alert.informativeText = """
+            Il tape de courtes bêtises dans la fenêtre active. Mets-toi sur une note vide : \
+            évite les mots de passe et les documents importants. Un ⌘Z annule ce qu'il a tapé.
+            """
+        alert.addButton(withTitle: "Laisser faire")
+        alert.addButton(withTitle: "Annuler")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        defaults.set(true, forKey: "clavierExplique")
+        return true
+    }
+
     // MARK: Tapes
 
     private var tapsEnabled: Bool { !defaults.bool(forKey: "ignoreLesTapes") }
@@ -170,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func tapped(force: Double) {
-        guard tapsEnabled, !isPaused else { return }
+        guard tapsEnabled else { return }
         stage.raccoon.jump()
         stage.chatter()
     }
@@ -183,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func trigger(_ entry: TrollEntry) {
         if entry.id == TrollCatalog.desktopID && !confirmDesktopHeist() { return }
-        if isPaused { setPaused(false) }
+        if entry.id == TrollCatalog.typeID && !confirmTyping() { return }
         start(entry.make(), wandering: false)
     }
 
@@ -197,7 +206,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.state = on ? .on : .off
         }
         add("Ouvrir le panneau…", #selector(openPanel))
-        add(isPaused ? "Réveiller le raton" : "Endormir le raton", #selector(toggleSleep))
         menu.addItem(.separator())
         for (index, entry) in TrollCatalog.all.enumerated() {
             add(entry.title, #selector(runTroll(_:)))
@@ -214,7 +222,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openPanel() { panel.show() }
-    @objc private func toggleSleep() { setPaused(!isPaused) }
     @objc private func runTroll(_ sender: NSMenuItem) { trigger(TrollCatalog.all[sender.tag]) }
     @objc func chatter() { stage.chatter() }
     @objc private func clean() { giveBackDesktop(); stage.clean(); Parcels.closeAll() }
@@ -229,7 +236,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 // MARK: - Ce que le panneau pilote
 
 extension AppDelegate: PanelHost {
-    var paused: Bool { isPaused }
     var muted: Bool { stage.isMuted }
     var tapsOn: Bool { tapsEnabled }
     var hasSensor: Bool { sensorWorks }
@@ -243,7 +249,6 @@ extension AppDelegate: PanelHost {
         TrollCatalog.all.first { $0.id == id }?.permission.map { defaults.bool(forKey: $0) }
     }
 
-    func togglePause() { setPaused(!isPaused) }
     func setMuted(_ on: Bool) { stage.isMuted = on; defaults.set(on, forKey: "muet") }
     func setTaps(_ on: Bool) { defaults.set(!on, forKey: "ignoreLesTapes") }
     func setSensitivity(_ index: Int) { defaults.set(index, forKey: "sensibilite"); applySensitivity() }
@@ -252,6 +257,7 @@ extension AppDelegate: PanelHost {
     func setPermission(_ id: String, _ on: Bool) {
         guard let key = TrollCatalog.all.first(where: { $0.id == id })?.permission else { return }
         if on && id == TrollCatalog.desktopID && !confirmDesktopHeist() { return }
+        if on && id == TrollCatalog.typeID && !confirmTyping() { return }
         defaults.set(on, forKey: key)
     }
 

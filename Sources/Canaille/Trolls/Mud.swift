@@ -6,8 +6,6 @@ final class MudTroll: Troll {
     private var muddy = false
     private var laps = 5
     private var target: CGPoint?
-    private var travelled: CGFloat = 0
-    private var left = false
 
     func update(_ stage: Stage, dt: Double) -> Bool {
         let raccoon = stage.raccoon
@@ -20,14 +18,8 @@ final class MudTroll: Troll {
         }
         let goal = target ?? stage.randomPoint()
         target = goal
-        let before = raccoon.position
+        // Les traces de boue sont posées par le traçage général de la scène.
         if raccoon.walk(to: goal, speed: Raccoon.runSpeed, dt: dt) { target = nil; laps -= 1 }
-        travelled += hypot(raccoon.position.x - before.x, raccoon.position.y - before.y)
-        if travelled > 26 {
-            travelled = 0
-            left.toggle()
-            stage.addFootprint(at: CGPoint(x: raccoon.position.x, y: raccoon.position.y + (left ? 5 : -5)))
-        }
         return laps == 0
     }
 }

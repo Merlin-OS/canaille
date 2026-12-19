@@ -3,7 +3,6 @@ import AppKit
 /// Ce dont le panneau a besoin de l'app. L'AppDelegate le fournit.
 @MainActor
 protocol PanelHost: AnyObject {
-    var paused: Bool { get }
     var muted: Bool { get }
     var tapsOn: Bool { get }
     var hasSensor: Bool { get }
@@ -17,7 +16,6 @@ protocol PanelHost: AnyObject {
 
     /// `nil` si la bêtise n'a pas de réglage d'autorisation.
     func permission(_ id: String) -> Bool?
-    func togglePause()
     func setMuted(_ on: Bool)
     func setTaps(_ on: Bool)
     func setSensitivity(_ index: Int)
@@ -74,14 +72,11 @@ final class ControlPanel: NSObject, NSWindowDelegate {
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 18, bottom: 16, right: 18)
 
-        // Grand bouton réveil / sommeil.
-        let asleep = host.paused
-        let toggle = button(asleep ? "▶︎  Réveiller le raton" : "⏸  Endormir le raton") { [weak self] in
-            host.togglePause(); self?.populate()
-        }
-        toggle.bezelColor = asleep ? NSColor.systemGreen : NSColor.systemOrange
-        stack.addArrangedSubview(toggle)
-        toggle.widthAnchor.constraint(equalToConstant: 344).isActive = true
+        // Grand bouton : endormir le raton = fermer l'app et tout remettre en place.
+        let sleep = button("😴  Endormir le raton (ferme et range tout)") { host.quit() }
+        sleep.bezelColor = NSColor.systemOrange
+        stack.addArrangedSubview(sleep)
+        sleep.widthAnchor.constraint(equalToConstant: 344).isActive = true
 
         stack.addArrangedSubview(header("Actions"))
         let actions = flow()
@@ -128,9 +123,6 @@ final class ControlPanel: NSObject, NSWindowDelegate {
         for action in Hotkeys.Action.allCases { stack.addArrangedSubview(hotkeyRow(action)) }
 
         stack.addArrangedSubview(separator())
-        let quit = button("Quitter Canaille (et tout rendre)", big: false) { host.quit() }
-        quit.contentTintColor = .systemRed
-        stack.addArrangedSubview(quit)
         let hint = NSTextField(wrappingLabelWithString:
             "L'app reste cachée. Pour la retrouver si tu oublies le raccourci, rouvre Canaille depuis le Finder.")
         hint.font = .systemFont(ofSize: 10)
